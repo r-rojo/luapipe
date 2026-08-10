@@ -86,14 +86,23 @@ impl PolicyHost {
             path: script_path.to_path_buf(),
             source,
         })?;
+        Self::load_source(&source, script_path)
+    }
 
+    /// Like [`PolicyHost::load`], but takes the script's source text
+    /// directly instead of reading it from disk — for a policy compiled
+    /// into the consuming binary via `include_str!`, which has no real
+    /// path to read from. `display_path` is only used for Lua's own error
+    /// messages (`set_name`) and this call's own `Error::Load` variant, so
+    /// it doesn't need to point at a file that actually exists.
+    pub fn load_source(source: &str, display_path: &Path) -> Result<Self> {
         let lua = Self::sandboxed_lua()?;
 
-        lua.load(&source)
-            .set_name(script_path.to_string_lossy())
+        lua.load(source)
+            .set_name(display_path.to_string_lossy())
             .exec()
             .map_err(|source| Error::Load {
-                path: script_path.to_path_buf(),
+                path: display_path.to_path_buf(),
                 source,
             })?;
 
