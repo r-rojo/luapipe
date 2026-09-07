@@ -8,6 +8,10 @@
 //! `on_request`, or a memory-residency scheduler's `on_pressure`/
 //! `after_swap`, each with its own argument/return shape).
 
+/// Re-exported so a consumer registering globals through
+/// [`PolicyHost::lua`] links the same mlua this host was built with.
+pub use mlua;
+
 use mlua::{HookTriggers, Lua, LuaOptions, LuaSerdeExt, StdLib, VmState};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -332,6 +336,20 @@ impl PolicyHost {
     /// load, which hooks exist -- calling a missing hook per event and
     /// discarding [`Error::MissingHook`] pays a global lookup and an error
     /// construction for every event a script never asked to see.
+    /// The sandboxed state, so a consumer can install its own globals.
+    ///
+    /// This host is deliberately generic -- it knows about hooks and
+    /// budgets and nothing about what a script is for -- so anything
+    /// domain-specific a script needs to *call* is registered by the
+    /// consumer through here rather than being added to this crate.
+    ///
+    /// Register before the first [`PolicyHost::call`]. The script's own
+    /// top level has already run by the time this is reachable, so a
+    /// global installed here is visible inside hooks and not above them.
+    pub fn lua(&self) -> &Lua {
+        &self.lua
+    }
+
     pub fn has_hook(&self, hook_name: &str) -> bool {
         self.lua
             .globals()
